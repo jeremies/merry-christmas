@@ -65,8 +65,11 @@
   <div id="canvas-container"></div>
   
   <div class="overlay-ui">
-    <div>
-      <span class="badge">🔥 Warm Holiday Greetings</span>
+    <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+      <span class="badge" id="stage-badge">🔥 Stage 1: Cozy Floor Fire</span>
+      <button onclick="replayStory()" class="badge" style="cursor: pointer; background: rgba(255, 215, 0, 0.15); pointer-events: auto;">
+        🔄 Replay Story
+      </button>
     </div>
   </div>
 
@@ -74,6 +77,11 @@
     let fireParticles = [];
     let embers = [];
     let logs = [];
+
+    // Timeline state tracking
+    let animProgress = 0; // 0 to 100 progress through current phase
+    let currentPhase = 1; // 1 to 5
+    let phaseTimer = 0;
 
     function setup() {
       let canvas = createCanvas(windowWidth, windowHeight);
@@ -106,6 +114,9 @@
     }
 
     function draw() {
+      // Update story timeline timer
+      updateTimeline();
+
       // Dark cozy background atmosphere with warm ambient radial gradient effect
       background(12, 8, 10);
       
@@ -115,11 +126,11 @@
       // Render floor baseline
       drawFloor();
 
-      // Render shepherd sitting/standing near the fire holding a lamb
-      drawShepherd();
-
-      // Render Nativity Manger with St. Joseph, Virgin Mary, and Baby Jesus on the right
+      // Draw Nativity Manger with St. Joseph, Mary & Jesus (appears in Stage 4 & 5)
       drawNativityScene();
+
+      // Draw Shepherd and Sheep according to animation stage
+      drawAnimatedCharacters();
 
       // Render fireplace wooden logs
       drawLogs();
@@ -156,6 +167,39 @@
       drawPostcardText();
     }
 
+    function updateTimeline() {
+      phaseTimer++;
+      // Each stage lasts around 240 frames (~4 seconds)
+      let stageDuration = 240;
+      
+      if (phaseTimer > stageDuration) {
+        if (currentPhase < 5) {
+          currentPhase++;
+          phaseTimer = 0;
+        }
+      }
+      animProgress = min(1, phaseTimer / stageDuration);
+
+      // Update UI Badge Text
+      let badge = document.getElementById('stage-badge');
+      if (badge) {
+        let titles = [
+          "🔥 Stage 1: Cozy Floor Fire",
+          "🐑 Stage 2: Sheep Arrives at the Fire",
+          "🤲 Stage 3: Shepherd Lift Sheep in Hands",
+          "🌟 Stage 4: Shepherd Walks to Nativity Manger",
+          "🎁 Stage 5: Shepherd Presents Sheep to Baby Jesus"
+        ];
+        badge.innerText = titles[currentPhase - 1] || titles[0];
+      }
+    }
+
+    function replayStory() {
+      currentPhase = 1;
+      phaseTimer = 0;
+      animProgress = 0;
+    }
+
     function drawFireGlow() {
       noStroke();
       let centerX = width / 2;
@@ -183,99 +227,193 @@
       line(0, height - 45, width, height - 45);
     }
 
-    function drawShepherd() {
+    // ---------------------------------------------------------------
+    // 5-STAGE ANIMATED CHARACTERS LOGIC
+    // ---------------------------------------------------------------
+    function drawAnimatedCharacters() {
+      let groundY = height - 45;
+      let fireX = width * 0.5;
+
+      // Positions
+      let shepherdStartPos = width * 0.38;
+      let shepherdMangerPos = width * 0.72;
+      let sheepOffscreenX = -50;
+      let sheepFireX = width * 0.44;
+
+      if (currentPhase === 1) {
+        // Stage 1: Only the fire on screen (no shepherd, no sheep)
+        return;
+      }
+
+      if (currentPhase === 2) {
+        // Stage 2: Sheep walks in from offscreen left towards the fire
+        let sheepX = lerp(sheepOffscreenX, sheepFireX, easeInOutCubic(animProgress));
+        drawStandingSheep(sheepX, groundY, true); // walking right
+      } 
+      else if (currentPhase === 3) {
+        // Stage 3: Shepherd appears/stoops and picks up sheep at hands
+        let shepherdX = shepherdStartPos;
+        
+        // Shepherd bends down to lift sheep in first half, holds sheep in second half
+        let pickupProgress = min(1, animProgress * 2);
+        let sheepLiftY = lerp(groundY - 12, groundY - 48, pickupProgress);
+        
+        drawShepherdFigure(shepherdX, groundY, false, pickupProgress > 0.5);
+        drawCarriedSheep(shepherdX + 2, sheepLiftY);
+      }
+      else if (currentPhase === 4) {
+        // Stage 4: Shepherd holding sheep walks right towards the Nativity Manger
+        let shepherdX = lerp(shepherdStartPos, shepherdMangerPos, easeInOutCubic(animProgress));
+        let walkingBob = abs(sin(frameCount * 0.15)) * 4;
+
+        drawShepherdFigure(shepherdX, groundY - walkingBob, true, true);
+        drawCarriedSheep(shepherdX + 2, groundY - 48 - walkingBob);
+      }
+      else if (currentPhase === 5) {
+        // Stage 5: Shepherd arrives and gives sheep to Jesus at manger
+        let shepherdX = shepherdMangerPos;
+        let mangerX = width * 0.82;
+        let babyJesusX = mangerX;
+        let babyJesusY = groundY - 15;
+
+        // Sheep transitions from shepherd's arms into the manger beside Jesus
+        let giveProgress = easeInOutCubic(min(1, animProgress * 1.5));
+        let sheepX = lerp(shepherdX + 2, babyJesusX - 16, giveProgress);
+        let sheepY = lerp(groundY - 48, babyJesusY + 2, giveProgress);
+
+        drawShepherdFigure(shepherdX, groundY, false, giveProgress < 0.8);
+        drawCarriedSheep(sheepX, sheepY);
+      }
+    }
+
+    function easeInOutCubic(t) {
+      return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    }
+
+    // Independent walking sheep for Stage 2
+    function drawStandingSheep(x, y, isWalking) {
       push();
-      // Position shepherd to the left of the fire, facing right towards the flame
-      let sx = width * 0.41;
-      let sy = height - 45;
+      let walkBob = isWalking ? abs(sin(frameCount * 0.2)) * 3 : 0;
+      let sy = y - 12 - walkBob;
 
-      // Subtle breathing motion
-      let breath = sin(frameCount * 0.02) * 1.5;
-
-      // Shepherd's crook / staff leaning behind him
-      stroke(90, 55, 30);
-      strokeWeight(4);
-      line(sx - 35, sy, sx - 25, sy - 110);
-      noFill();
-      strokeWeight(3.5);
-      arc(sx - 30, sy - 110, 16, 20, PI + HALF_PI, HALF_PI);
-
-      // Shadow under shepherd
-      noStroke();
-      fill(10, 6, 5, 180);
-      ellipse(sx - 5, sy, 70, 14);
-
-      // Tunic / Robe (warm dark earthy cloak illuminated by fire light)
-      fill(45, 30, 25);
-      stroke(25, 15, 10);
-      strokeWeight(1);
-      beginShape();
-      vertex(sx - 30, sy);
-      vertex(sx - 25, sy - 65 + breath);
-      vertex(sx + 5, sy - 65 + breath);
-      vertex(sx + 15, sy);
-      endShape(CLOSE);
-
-      // Outer Cloak / Shawl
-      fill(35, 22, 18);
-      triangle(sx - 28, sy - 65 + breath, sx - 5, sy - 70 + breath, sx - 22, sy);
-
-      // Warm Firelight highlight on front of robe
-      fill(255, 120, 40, 45 + sin(frameCount * 0.04) * 15);
-      noStroke();
-      triangle(sx - 5, sy - 65 + breath, sx + 5, sy - 65 + breath, sx + 15, sy);
-
-      // Shepherd Head & Headcloth (Keffiyeh style holiday headwrap)
-      fill(180, 150, 120); // Headcloth base color
-      ellipse(sx - 10, sy - 78 + breath, 24, 26);
-      
-      // Face profile looking right towards the fire and lamb
-      fill(160, 105, 75); // Skin tone
-      ellipse(sx - 5, sy - 76 + breath, 14, 16);
-
-      // Headband / Cord around cloth
-      stroke(30, 20, 15);
+      // Legs
+      stroke(50, 40, 35);
       strokeWeight(2.5);
-      line(sx - 20, sy - 84 + breath, sx - 2, sy - 84 + breath);
+      let legOffset = isWalking ? sin(frameCount * 0.2) * 4 : 0;
+      line(x - 8, sy + 6, x - 8 - legOffset, y);
+      line(x - 2, sy + 6, x - 2 + legOffset, y);
+      line(x + 4, sy + 6, x + 4 - legOffset, y);
+      line(x + 10, sy + 6, x + 10 + legOffset, y);
+
+      // Fluffy body
       noStroke();
+      fill(235, 230, 220);
+      ellipse(x, sy, 26, 18);
+      ellipse(x - 5, sy - 3, 16, 14);
+      ellipse(x + 5, sy - 2, 16, 14);
 
-      // --- SHEEP / LAMB IN HANDS ---
-      let lx = sx + 2;
-      let ly = sy - 48 + breath;
-
-      // Arms cradling the sheep
-      stroke(140, 90, 60);
-      strokeWeight(6);
-      noFill();
-      strokeCap(ROUND);
-      // Arm reaching around lamb
-      curve(lx - 25, ly - 20, sx - 10, sy - 58 + breath, lx + 12, ly + 4, lx + 20, ly + 20);
-
-      // Soft Fluffy Sheep Body (Layered cloud-like circles)
-      noStroke();
-      fill(235, 230, 220); // Off-white fleece
-      ellipse(lx, ly, 30, 22);
-      ellipse(lx - 6, ly - 4, 18, 16);
-      ellipse(lx + 6, ly - 3, 18, 16);
-      ellipse(lx, ly + 4, 22, 14);
-
-      // Sheep Head (Looking right/up cozy)
-      fill(60, 50, 45); // Dark sheep face
-      ellipse(lx + 14, ly - 6, 12, 14);
-      
-      // Sheep Ear
+      // Head
+      fill(60, 50, 45);
+      ellipse(x + 12, sy - 4, 11, 13);
       fill(45, 35, 30);
-      ellipse(lx + 11, ly - 4, 8, 4);
-
-      // Sheep Firelight Rim Light (Glow from the fire onto fleece)
-      fill(255, 170, 70, 70 + sin(frameCount * 0.05) * 20);
-      ellipse(lx + 6, ly - 2, 22, 18);
+      ellipse(x + 9, sy - 2, 7, 3.5);
 
       pop();
     }
 
-    function drawNativityScene() {
+    // Carried Sheep for Stages 3, 4, 5
+    function drawCarriedSheep(x, y) {
       push();
+      noStroke();
+      // Soft Fluffy Sheep Body
+      fill(235, 230, 220);
+      ellipse(x, y, 28, 20);
+      ellipse(x - 5, y - 4, 16, 14);
+      ellipse(x + 5, y - 3, 16, 14);
+
+      // Head
+      fill(60, 50, 45);
+      ellipse(x + 12, y - 6, 11, 13);
+      fill(45, 35, 30);
+      ellipse(x + 9, y - 4, 7, 3.5);
+
+      // Warm Firelight glow on fleece
+      fill(255, 170, 70, 50 + sin(frameCount * 0.05) * 20);
+      ellipse(x + 4, y - 2, 20, 16);
+      pop();
+    }
+
+    // Dynamic Shepherd Character
+    function drawShepherdFigure(sx, sy, isWalking, holdingSheep) {
+      push();
+      let breath = sin(frameCount * 0.02) * 1.5;
+
+      // Staff
+      stroke(90, 55, 30);
+      strokeWeight(4);
+      let staffOffset = isWalking ? sin(frameCount * 0.15) * 6 : 0;
+      line(sx - 35 + staffOffset, sy, sx - 25 + staffOffset, sy - 110);
+      noFill();
+      strokeWeight(3.5);
+      arc(sx - 30 + staffOffset, sy - 110, 16, 20, PI + HALF_PI, HALF_PI);
+
+      // Shadow
+      noStroke();
+      fill(10, 6, 5, 180);
+      ellipse(sx - 5, sy, 60, 12);
+
+      // Robe
+      fill(45, 30, 25);
+      stroke(25, 15, 10);
+      strokeWeight(1);
+      beginShape();
+      vertex(sx - 26, sy);
+      vertex(sx - 20, sy - 65 + breath);
+      vertex(sx + 8, sy - 65 + breath);
+      vertex(sx + 16, sy);
+      endShape(CLOSE);
+
+      // Outer Cloak
+      fill(35, 22, 18);
+      triangle(sx - 24, sy - 65 + breath, sx - 3, sy - 70 + breath, sx - 18, sy);
+
+      // Firelight highlight
+      fill(255, 120, 40, 45 + sin(frameCount * 0.04) * 15);
+      noStroke();
+      triangle(sx - 3, sy - 65 + breath, sx + 5, sy - 65 + breath, sx + 12, sy);
+
+      // Head & Headwrap
+      fill(180, 150, 120);
+      ellipse(sx - 6, sy - 78 + breath, 22, 24);
+      fill(160, 105, 75);
+      ellipse(sx - 2, sy - 76 + breath, 12, 14);
+
+      // Headband
+      stroke(30, 20, 15);
+      strokeWeight(2.5);
+      line(sx - 16, sy - 84 + breath, sx + 1, sy - 84 + breath);
+      noStroke();
+
+      // Arms
+      if (holdingSheep) {
+        stroke(140, 90, 60);
+        strokeWeight(5.5);
+        noFill();
+        strokeCap(ROUND);
+        curve(sx - 20, sy - 20, sx - 6, sy - 58 + breath, sx + 16, sy - 44, sx + 22, sy - 20);
+      }
+
+      pop();
+    }
+
+    // Nativity Scene Manager (Visible in Stage 4 & 5 with smooth fade in)
+    function drawNativityScene() {
+      // Fade in stable near stage 4
+      if (currentPhase < 3) return;
+
+      push();
+      let alphaMult = currentPhase === 3 ? animProgress : 1;
+
       let nx = width * 0.82;
       let ny = height - 45;
 
@@ -283,133 +421,88 @@
 
       // Ground shadow under stable
       noStroke();
-      fill(10, 6, 5, 200);
+      fill(10, 6, 5, 200 * alphaMult);
       ellipse(nx, ny, 160, 20);
 
       // --- WOODEN STABLE / MANGER STRUCTURE ---
-      stroke(50, 30, 18);
+      stroke(50 * alphaMult, 30 * alphaMult, 18 * alphaMult);
       strokeWeight(6);
-      // Stable Posts
       line(nx - 70, ny, nx - 65, ny - 120);
       line(nx + 70, ny, nx + 65, ny - 120);
-      // Roof beams forming A-frame shelter
       line(nx - 75, ny - 115, nx, ny - 150);
       line(nx + 75, ny - 115, nx, ny - 150);
-      // Back crossbeam
       strokeWeight(4);
       line(nx - 65, ny - 70, nx + 65, ny - 70);
 
       // Star of Bethlehem above stable
       noStroke();
-      fill(255, 235, 170, 180 + sin(frameCount * 0.03) * 50);
+      fill(255, 235, 170, (180 + sin(frameCount * 0.03) * 50) * alphaMult);
       ellipse(nx, ny - 150, 28, 28);
-      fill(255, 255, 220);
+      fill(255, 255, 220, 255 * alphaMult);
       ellipse(nx, ny - 150, 12, 12);
-      // Star light rays
-      stroke(255, 235, 160, 120);
+      stroke(255, 235, 160, 120 * alphaMult);
       strokeWeight(1.5);
       line(nx, ny - 170, nx, ny - 130);
       line(nx - 20, ny - 150, nx + 20, ny - 150);
 
-      // --- SAINT JOSEPH (Standing on the left side of manger) ---
+      // --- SAINT JOSEPH ---
       let jx = nx - 35;
       let jy = ny;
-
-      // Joseph's Staff
-      stroke(100, 65, 35);
+      stroke(100 * alphaMult, 65 * alphaMult, 35 * alphaMult);
       strokeWeight(3.5);
       line(jx - 15, jy, jx - 10, jy - 115);
-
-      // Joseph Robe (Deep brown/ochre)
       noStroke();
-      fill(55, 38, 24);
+      fill(55, 38, 24, 255 * alphaMult);
       beginShape();
       vertex(jx - 18, jy);
       vertex(jx - 12, jy - 85 + breath);
       vertex(jx + 12, jy - 85 + breath);
       vertex(jx + 18, jy);
       endShape(CLOSE);
-
-      // Joseph Cloak overlay
-      fill(40, 26, 16);
-      triangle(jx - 14, jy - 85 + breath, jx - 2, jy - 90 + breath, jx - 15, jy);
-
-      // Joseph Head & Headwrap
-      fill(140, 100, 70);
+      fill(140, 100, 70, 255 * alphaMult);
       ellipse(jx, jy - 96 + breath, 22, 24);
-      fill(160, 110, 75); // Face profile looking towards baby
+      fill(160, 110, 75, 255 * alphaMult);
       ellipse(jx + 4, jy - 94 + breath, 12, 14);
 
-      // Joseph Firelight/Star glow highlight
-      fill(255, 180, 80, 35 + sin(frameCount * 0.04) * 15);
-      ellipse(jx + 2, jy - 50, 25, 75);
-
-      // --- VIRGIN MARY (Kneeling/sitting on the right side of manger) ---
+      // --- VIRGIN MARY ---
       let mx = nx + 30;
       let my = ny;
-
-      // Mary Robe & Veil (Graceful royal blue & soft white)
-      fill(25, 55, 110); // Blue gown
+      fill(25, 55, 110, 255 * alphaMult);
       beginShape();
       vertex(mx - 15, my);
       vertex(mx - 18, my - 55 + breath);
       vertex(mx + 12, my - 55 + breath);
       vertex(mx + 22, my);
       endShape(CLOSE);
-
-      // White Veil draped over head and shoulders
-      fill(225, 230, 240);
+      fill(225, 230, 240, 255 * alphaMult);
       ellipse(mx - 2, my - 62 + breath, 24, 26);
-      beginShape();
-      vertex(mx - 14, my - 62 + breath);
-      vertex(mx - 16, my - 30);
-      vertex(mx + 6, my - 30);
-      vertex(mx + 8, my - 62 + breath);
-      endShape(CLOSE);
-
-      // Mary Face profile looking gently down at Baby Jesus
-      fill(215, 160, 130);
+      fill(215, 160, 130, 255 * alphaMult);
       ellipse(mx - 6, my - 60 + breath, 11, 13);
 
-      // --- MANGER & BABY JESUS (Centered) ---
+      // --- MANGER & BABY JESUS ---
       let bx = nx;
       let by = ny - 15;
-
-      // Straw / Hay in Manger
-      fill(220, 180, 60);
+      fill(220, 180, 60, 255 * alphaMult);
       ellipse(bx, by + 4, 38, 16);
-      stroke(200, 160, 40);
-      strokeWeight(1.5);
-      line(bx - 18, by + 2, bx - 10, by + 8);
-      line(bx + 5, by + 1, bx + 16, by + 7);
-      line(bx - 6, by + 6, bx + 8, by + 2);
-
-      // Wooden Manger Crib Box
       noStroke();
-      fill(65, 40, 22);
+      fill(65, 40, 22, 255 * alphaMult);
       polygon(bx, by + 10, 40, 14);
-      stroke(45, 25, 12);
+      stroke(45, 25, 12, 255 * alphaMult);
       strokeWeight(3);
-      // X-legs for crib
       line(bx - 16, by + 16, bx - 10, ny);
       line(bx - 10, by + 16, bx - 16, ny);
       line(bx + 10, by + 16, bx + 16, ny);
       line(bx + 16, by + 16, bx + 10, ny);
 
-      // Swaddled Baby Jesus (Soft white & gold glow)
+      // Swaddled Baby Jesus
       noStroke();
-      // Radiant holy aura behind Jesus
-      fill(255, 235, 160, 90 + sin(frameCount * 0.05) * 35);
+      fill(255, 235, 160, (90 + sin(frameCount * 0.05) * 35) * alphaMult);
       ellipse(bx, by - 4, 32, 24);
-
-      // Swaddling Clothes
-      fill(245, 245, 240);
+      fill(245, 245, 240, 255 * alphaMult);
       ellipse(bx, by - 2, 24, 14);
-
-      // Baby Jesus Head & Halo
-      fill(255, 215, 0, 180); // Halo
+      fill(255, 215, 0, 180 * alphaMult);
       ellipse(bx - 8, by - 6, 14, 14);
-      fill(240, 195, 165); // Head
+      fill(240, 195, 165, 255 * alphaMult);
       ellipse(bx - 8, by - 6, 10, 10);
 
       pop();
