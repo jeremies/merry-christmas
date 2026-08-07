@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Merry Christmas - Cozy Fire Postcard</title>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=Great+Vibes&family=Montserrat:wght@300;400;600&display=swap" rel="stylesheet">
+  
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body, html {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0b0705;
+      font-family: 'Montserrat', sans-serif;
+    }
+    #canvas-container {
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 1;
+    }
+    .overlay-ui {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 30px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 8px 16px;
+      background: rgba(255, 255, 255, 0.07);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 215, 0, 0.3);
+      border-radius: 20px;
+      color: #f7d58b;
+      font-size: 0.85rem;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+  </style>
+  
+  <!-- p5.js Library -->
+  <script src="https://cdn.jsdelivr.net/npm/p5@1.11.11/lib/p5.min.js"></script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  
+  <div class="overlay-ui">
+    <div>
+      <span class="badge">🔥 Warm Holiday Greetings</span>
+    </div>
+  </div>
+
+  <script>
+    let fireParticles = [];
+    let embers = [];
+    let logs = [];
+
+    function setup() {
+      let canvas = createCanvas(windowWidth, windowHeight);
+      canvas.parent('canvas-container');
+
+      // Create log positions on the floor (smaller campfire)
+      initLogs();
+
+      // Seed initial particles for a compact cozy fire
+      for (let i = 0; i < 40; i++) {
+        fireParticles.push(new FireParticle(random(width * 0.485, width * 0.515), height - 40));
+      }
+      for (let i = 0; i < 15; i++) {
+        embers.push(new EmberParticle(random(width * 0.48, width * 0.52), height - 45));
+      }
+    }
+
+    function initLogs() {
+      // Smaller logs centered
+      logs = [
+        { x1: width * 0.47, y1: height - 30, x2: width * 0.53, y2: height - 38, thick: 14 },
+        { x1: width * 0.465, y1: height - 38, x2: width * 0.535, y2: height - 30, thick: 13 },
+        { x1: width * 0.48, y1: height - 42, x2: width * 0.52, y2: height - 40, thick: 10 }
+      ];
+    }
+
+    function windowResized() {
+      resizeCanvas(windowWidth, windowHeight);
+      initLogs();
+    }
+
+    function draw() {
+      // Dark cozy background atmosphere with warm ambient radial gradient effect
+      background(12, 8, 10);
+      
+      // Warm floor glow behind the fireplace
+      drawFireGlow();
+
+      // Render floor baseline
+      drawFloor();
+
+      // Render shepherd sitting/standing near the fire holding a lamb
+      drawShepherd();
+
+      // Render Nativity Manger with St. Joseph, Virgin Mary, and Baby Jesus on the right
+      drawNativityScene();
+
+      // Render fireplace wooden logs
+      drawLogs();
+
+      // Spawn and update small fire particles
+      if (frameCount % 3 === 0) {
+        fireParticles.push(new FireParticle(random(width * 0.488, width * 0.512), height - 40));
+      }
+      
+      // Draw Fire Particles with ADD blend mode for vibrant glow
+      blendMode(ADD);
+      for (let i = fireParticles.length - 1; i >= 0; i--) {
+        fireParticles[i].update();
+        fireParticles[i].show();
+        if (fireParticles[i].isDead()) {
+          fireParticles.splice(i, 1);
+        }
+      }
+
+      // Spawn and update rising embers
+      if (random() < 0.08) {
+        embers.push(new EmberParticle(random(width * 0.485, width * 0.515), height - 45));
+      }
+      for (let i = embers.length - 1; i >= 0; i--) {
+        embers[i].update();
+        embers[i].show();
+        if (embers[i].isDead()) {
+          embers.splice(i, 1);
+        }
+      }
+      blendMode(BLEND);
+
+      // Render "Merry Christmas" typography centered above the fire
+      drawPostcardText();
+    }
+
+    function drawFireGlow() {
+      noStroke();
+      let centerX = width / 2;
+      let centerY = height - 45;
+      
+      // Smaller ambient glow radius
+      let pulse = sin(frameCount * 0.008) * 8;
+      
+      for (let r = 180 + pulse; r > 0; r -= 20) {
+        let alpha = map(r, 0, 180 + pulse, 35, 0);
+        fill(255, 100, 20, alpha);
+        ellipse(centerX, centerY, r * 1.5, r * 0.8);
+      }
+    }
+
+    function drawFloor() {
+      noStroke();
+      // Wooden floor / dark room base
+      fill(20, 14, 12);
+      rect(0, height - 45, width, 45);
+      
+      // Floor edge highlight line reflecting firelight
+      stroke(255, 140, 40, 70 + sin(frameCount * 0.03) * 25);
+      strokeWeight(1.5);
+      line(0, height - 45, width, height - 45);
+    }
+
+    function drawShepherd() {
+      push();
+      // Position shepherd to the left of the fire, facing right towards the flame
+      let sx = width * 0.41;
+      let sy = height - 45;
+
+      // Subtle breathing motion
+      let breath = sin(frameCount * 0.02) * 1.5;
+
+      // Shepherd's crook / staff leaning behind him
+      stroke(90, 55, 30);
+      strokeWeight(4);
+      line(sx - 35, sy, sx - 25, sy - 110);
+      noFill();
+      strokeWeight(3.5);
+      arc(sx - 30, sy - 110, 16, 20, PI + HALF_PI, HALF_PI);
+
+      // Shadow under shepherd
+      noStroke();
+      fill(10, 6, 5, 180);
+      ellipse(sx - 5, sy, 70, 14);
+
+      // Tunic / Robe (warm dark earthy cloak illuminated by fire light)
+      fill(45, 30, 25);
+      stroke(25, 15, 10);
+      strokeWeight(1);
+      beginShape();
+      vertex(sx - 30, sy);
+      vertex(sx - 25, sy - 65 + breath);
+      vertex(sx + 5, sy - 65 + breath);
+      vertex(sx + 15, sy);
+      endShape(CLOSE);
+
+      // Outer Cloak / Shawl
+      fill(35, 22, 18);
+      triangle(sx - 28, sy - 65 + breath, sx - 5, sy - 70 + breath, sx - 22, sy);
+
+      // Warm Firelight highlight on front of robe
+      fill(255, 120, 40, 45 + sin(frameCount * 0.04) * 15);
+      noStroke();
+      triangle(sx - 5, sy - 65 + breath, sx + 5, sy - 65 + breath, sx + 15, sy);
+
+      // Shepherd Head & Headcloth (Keffiyeh style holiday headwrap)
+      fill(180, 150, 120); // Headcloth base color
+      ellipse(sx - 10, sy - 78 + breath, 24, 26);
+      
+      // Face profile looking right towards the fire and lamb
+      fill(160, 105, 75); // Skin tone
+      ellipse(sx - 5, sy - 76 + breath, 14, 16);
+
+      // Headband / Cord around cloth
+      stroke(30, 20, 15);
+      strokeWeight(2.5);
+      line(sx - 20, sy - 84 + breath, sx - 2, sy - 84 + breath);
+      noStroke();
+
+      // --- SHEEP / LAMB IN HANDS ---
+      let lx = sx + 2;
+      let ly = sy - 48 + breath;
+
+      // Arms cradling the sheep
+      stroke(140, 90, 60);
+      strokeWeight(6);
+      noFill();
+      strokeCap(ROUND);
+      // Arm reaching around lamb
+      curve(lx - 25, ly - 20, sx - 10, sy - 58 + breath, lx + 12, ly + 4, lx + 20, ly + 20);
+
+      // Soft Fluffy Sheep Body (Layered cloud-like circles)
+      noStroke();
+      fill(235, 230, 220); // Off-white fleece
+      ellipse(lx, ly, 30, 22);
+      ellipse(lx - 6, ly - 4, 18, 16);
+      ellipse(lx + 6, ly - 3, 18, 16);
+      ellipse(lx, ly + 4, 22, 14);
+
+      // Sheep Head (Looking right/up cozy)
+      fill(60, 50, 45); // Dark sheep face
+      ellipse(lx + 14, ly - 6, 12, 14);
+      
+      // Sheep Ear
+      fill(45, 35, 30);
+      ellipse(lx + 11, ly - 4, 8, 4);
+
+      // Sheep Firelight Rim Light (Glow from the fire onto fleece)
+      fill(255, 170, 70, 70 + sin(frameCount * 0.05) * 20);
+      ellipse(lx + 6, ly - 2, 22, 18);
+
+      pop();
+    }
+
+    function drawNativityScene() {
+      push();
+      let nx = width * 0.82;
+      let ny = height - 45;
+
+      let breath = sin(frameCount * 0.018) * 1.2;
+
+      // Ground shadow under stable
+      noStroke();
+      fill(10, 6, 5, 200);
+      ellipse(nx, ny, 160, 20);
+
+      // --- WOODEN STABLE / MANGER STRUCTURE ---
+      stroke(50, 30, 18);
+      strokeWeight(6);
+      // Stable Posts
+      line(nx - 70, ny, nx - 65, ny - 120);
+      line(nx + 70, ny, nx + 65, ny - 120);
+      // Roof beams forming A-frame shelter
+      line(nx - 75, ny - 115, nx, ny - 150);
+      line(nx + 75, ny - 115, nx, ny - 150);
+      // Back crossbeam
+      strokeWeight(4);
+      line(nx - 65, ny - 70, nx + 65, ny - 70);
+
+      // Star of Bethlehem above stable
+      noStroke();
+      fill(255, 235, 170, 180 + sin(frameCount * 0.03) * 50);
+      ellipse(nx, ny - 150, 28, 28);
+      fill(255, 255, 220);
+      ellipse(nx, ny - 150, 12, 12);
+      // Star light rays
+      stroke(255, 235, 160, 120);
+      strokeWeight(1.5);
+      line(nx, ny - 170, nx, ny - 130);
+      line(nx - 20, ny - 150, nx + 20, ny - 150);
+
+      // --- SAINT JOSEPH (Standing on the left side of manger) ---
+      let jx = nx - 35;
+      let jy = ny;
+
+      // Joseph's Staff
+      stroke(100, 65, 35);
+      strokeWeight(3.5);
+      line(jx - 15, jy, jx - 10, jy - 115);
+
+      // Joseph Robe (Deep brown/ochre)
+      noStroke();
+      fill(55, 38, 24);
+      beginShape();
+      vertex(jx - 18, jy);
+      vertex(jx - 12, jy - 85 + breath);
+      vertex(jx + 12, jy - 85 + breath);
+      vertex(jx + 18, jy);
+      endShape(CLOSE);
+
+      // Joseph Cloak overlay
+      fill(40, 26, 16);
+      triangle(jx - 14, jy - 85 + breath, jx - 2, jy - 90 + breath, jx - 15, jy);
+
+      // Joseph Head & Headwrap
+      fill(140, 100, 70);
+      ellipse(jx, jy - 96 + breath, 22, 24);
+      fill(160, 110, 75); // Face profile looking towards baby
+      ellipse(jx + 4, jy - 94 + breath, 12, 14);
+
+      // Joseph Firelight/Star glow highlight
+      fill(255, 180, 80, 35 + sin(frameCount * 0.04) * 15);
+      ellipse(jx + 2, jy - 50, 25, 75);
+
+      // --- VIRGIN MARY (Kneeling/sitting on the right side of manger) ---
+      let mx = nx + 30;
+      let my = ny;
+
+      // Mary Robe & Veil (Graceful royal blue & soft white)
+      fill(25, 55, 110); // Blue gown
+      beginShape();
+      vertex(mx - 15, my);
+      vertex(mx - 18, my - 55 + breath);
+      vertex(mx + 12, my - 55 + breath);
+      vertex(mx + 22, my);
+      endShape(CLOSE);
+
+      // White Veil draped over head and shoulders
+      fill(225, 230, 240);
+      ellipse(mx - 2, my - 62 + breath, 24, 26);
+      beginShape();
+      vertex(mx - 14, my - 62 + breath);
+      vertex(mx - 16, my - 30);
+      vertex(mx + 6, my - 30);
+      vertex(mx + 8, my - 62 + breath);
+      endShape(CLOSE);
+
+      // Mary Face profile looking gently down at Baby Jesus
+      fill(215, 160, 130);
+      ellipse(mx - 6, my - 60 + breath, 11, 13);
+
+      // --- MANGER & BABY JESUS (Centered) ---
+      let bx = nx;
+      let by = ny - 15;
+
+      // Straw / Hay in Manger
+      fill(220, 180, 60);
+      ellipse(bx, by + 4, 38, 16);
+      stroke(200, 160, 40);
+      strokeWeight(1.5);
+      line(bx - 18, by + 2, bx - 10, by + 8);
+      line(bx + 5, by + 1, bx + 16, by + 7);
+      line(bx - 6, by + 6, bx + 8, by + 2);
+
+      // Wooden Manger Crib Box
+      noStroke();
+      fill(65, 40, 22);
+      polygon(bx, by + 10, 40, 14);
+      stroke(45, 25, 12);
+      strokeWeight(3);
+      // X-legs for crib
+      line(bx - 16, by + 16, bx - 10, ny);
+      line(bx - 10, by + 16, bx - 16, ny);
+      line(bx + 10, by + 16, bx + 16, ny);
+      line(bx + 16, by + 16, bx + 10, ny);
+
+      // Swaddled Baby Jesus (Soft white & gold glow)
+      noStroke();
+      // Radiant holy aura behind Jesus
+      fill(255, 235, 160, 90 + sin(frameCount * 0.05) * 35);
+      ellipse(bx, by - 4, 32, 24);
+
+      // Swaddling Clothes
+      fill(245, 245, 240);
+      ellipse(bx, by - 2, 24, 14);
+
+      // Baby Jesus Head & Halo
+      fill(255, 215, 0, 180); // Halo
+      ellipse(bx - 8, by - 6, 14, 14);
+      fill(240, 195, 165); // Head
+      ellipse(bx - 8, by - 6, 10, 10);
+
+      pop();
+    }
+
+    // Helper for drawing manger box
+    function polygon(x, y, w, h) {
+      beginShape();
+      vertex(x - w / 2, y - h / 2);
+      vertex(x + w / 2, y - h / 2);
+      vertex(x + w / 2 - 4, y + h / 2);
+      vertex(x - w / 2 + 4, y + h / 2);
+      endShape(CLOSE);
+    }
+
+    function drawLogs() {
+      strokeCap(ROUND);
+      for (let l of logs) {
+        // Bark texture shadow line
+        stroke(25, 12, 8);
+        strokeWeight(l.thick + 3);
+        line(l.x1, l.y1, l.x2, l.y2);
+
+        // Wood log body
+        stroke(65, 38, 22);
+        strokeWeight(l.thick);
+        line(l.x1, l.y1, l.x2, l.y2);
+
+        // Ember highlight on log
+        stroke(255, 120, 30, 150 + sin(frameCount * 0.04 + l.x1) * 60);
+        strokeWeight(l.thick * 0.4);
+        line(l.x1 + 8, l.y1 - 1, l.x2 - 8, l.y2 - 1);
+      }
+    }
+
+    function drawPostcardText() {
+      textAlign(CENTER, CENTER);
+
+      // "Merry Christmas" main title
+      textFont('Great Vibes');
+      textSize(min(width * 0.09, 84));
+      
+      // Golden glow shadow effect
+      fill(255, 180, 50, 40);
+      text("Merry Christmas", width / 2 + 2, height * 0.32 + 2);
+      
+      // Warm sparkling metallic title
+      fill(255, 235, 190);
+      text("Merry Christmas", width / 2, height * 0.32);
+
+      // Subtitle ornament
+      textFont('Cinzel Decorative');
+      textSize(min(width * 0.025, 22));
+      fill(240, 200, 140, 210);
+      text("— WARM HOLIDAY WISHES —", width / 2, height * 0.44);
+    }
+
+    // Small Fire particle class for realistic slow-motion flame effect
+    class FireParticle {
+      constructor(x, y) {
+        this.x = x + random(-6, 6);
+        this.y = y + random(-2, 2);
+        // Extremely low velocities for hypnotic slow motion movement
+        this.vx = random(-0.06, 0.06);
+        this.vy = random(-0.2, -0.45);
+        this.alpha = 255;
+        this.size = random(10, 20);
+        // Very long lifespan
+        this.maxLife = random(140, 220);
+        this.life = this.maxLife;
+      }
+
+      update() {
+        this.x += this.vx + sin(frameCount * 0.008 + this.y * 0.02) * 0.08;
+        this.y += this.vy;
+        this.life--;
+        this.alpha = map(this.life, 0, this.maxLife, 0, 220);
+        this.size = map(this.life, 0, this.maxLife, 3, 18);
+      }
+
+      show() {
+        noStroke();
+        // Color transition from bright core yellow -> warm orange -> red -> dark smoke tip
+        let lifeRatio = this.life / this.maxLife;
+        if (lifeRatio > 0.7) {
+          fill(255, 240, 160, this.alpha); // Yellow core
+        } else if (lifeRatio > 0.35) {
+          fill(255, 130, 20, this.alpha);  // Deep orange
+        } else {
+          fill(200, 40, 10, this.alpha * 0.7);   // Fiery red edge
+        }
+        ellipse(this.x, this.y, this.size, this.size * 1.3);
+      }
+
+      isDead() {
+        return this.life <= 0;
+      }
+    }
+
+    // Rising ultra slow-motion small embers class
+    class EmberParticle {
+      constructor(x, y) {
+        this.x = x + random(-12, 12);
+        this.y = y;
+        // Subtle drift
+        this.vx = random(-0.1, 0.1);
+        this.vy = random(-0.1, -0.3);
+        this.size = random(1.5, 3.5);
+        this.alpha = 255;
+        this.maxLife = random(200, 350);
+        this.life = this.maxLife;
+      }
+
+      update() {
+        this.x += this.vx + sin(frameCount * 0.006 + this.life * 0.02) * 0.15;
+        this.y += this.vy;
+        this.life--;
+        this.alpha = map(this.life, 0, this.maxLife, 0, 255);
+      }
+
+      show() {
+        noStroke();
+        fill(255, 200, 60, this.alpha);
+        ellipse(this.x, this.y, this.size, this.size);
+      }
+
+      isDead() {
+        return this.life <= 0;
+      }
+    }
+  </script>
+</body>
+</html>
